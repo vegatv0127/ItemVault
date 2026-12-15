@@ -13,6 +13,7 @@
     rel="stylesheet"
   />
   <link rel="stylesheet" href="./styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -64,14 +65,17 @@
           </div>
           <form id="auth-store-form" class="stack-sm" novalidate>
             <label for="auth-store-input" class="sr-only">Store Name</label>
-            <input
-              id="auth-store-input"
-              type="text"
-              maxlength="50"
-              autocomplete="off"
-              placeholder="Enter store name (e.g. Acme Hardware)"
-              class="text-input"
-            />
+            <div class="search-field-container">
+              <input
+                id="auth-store-input"
+                type="text"
+                maxlength="50"
+                autocomplete="off"
+                placeholder="Enter store name (e.g. Acme Hardware)"
+                class="text-input"
+              />
+              <div id="auth-store-suggestions" class="suggestions-dropdown hidden" role="listbox" aria-label="Recent store suggestions"></div>
+            </div>
             <p id="auth-store-error" class="inline-error hidden" role="alert"></p>
             <button id="auth-store-submit" type="submit" class="btn btn-primary btn-full">
               <span>View Store Items</span>
@@ -90,6 +94,8 @@
             <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>
             <span>Open Browser Local Vault (No Login)</span>
           </button>
+
+          <div id="gis-button-wrap" class="gis-button-wrap hidden"></div>
 
           <button id="google-signin-btn" type="button" class="btn btn-outline btn-full">
             <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
@@ -161,10 +167,13 @@
           </button>
         </div>
 
-        <div class="search-wrap">
-          <svg viewBox="0 0 24 24" class="icon search-icon" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-          <input id="vault-search-input" type="search" placeholder="Search item code, label, or notes…" class="search-input" />
-          <button id="vault-clear-search" type="button" class="clear-btn hidden" aria-label="Clear search">&times;</button>
+        <div class="search-field-container">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" class="icon search-icon" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            <input id="vault-search-input" type="search" autocomplete="off" placeholder="Search item code, label, or notes…" class="search-input" />
+            <button id="vault-clear-search" type="button" class="clear-btn hidden" aria-label="Clear search">&times;</button>
+          </div>
+          <div id="vault-search-suggestions" class="suggestions-dropdown hidden" role="listbox" aria-label="Item search suggestions"></div>
         </div>
 
         <div id="vault-category-chips" class="chips-row" role="tablist" aria-label="Filter by category"></div>
@@ -223,10 +232,13 @@
       </header>
 
       <main class="workspace-main">
-        <div class="search-wrap">
-          <svg viewBox="0 0 24 24" class="icon search-icon" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-          <input id="store-search-input" type="search" placeholder="Search item code, label, or notes…" class="search-input" />
-          <button id="store-clear-search" type="button" class="clear-btn hidden" aria-label="Clear search">&times;</button>
+        <div class="search-field-container">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" class="icon search-icon" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            <input id="store-search-input" type="search" autocomplete="off" placeholder="Search item code, label, or notes…" class="search-input" />
+            <button id="store-clear-search" type="button" class="clear-btn hidden" aria-label="Clear search">&times;</button>
+          </div>
+          <div id="store-search-suggestions" class="suggestions-dropdown hidden" role="listbox" aria-label="Store item suggestions"></div>
         </div>
 
         <div id="store-category-chips" class="chips-row" role="tablist" aria-label="Filter store items by category"></div>
@@ -386,7 +398,10 @@
       </div>
       <form id="browse-store-form" class="modal-body stack-md" novalidate>
         <p class="muted-copy">Enter any store name to view its published item codes and photos.</p>
-        <input id="browse-store-input" type="text" maxlength="50" placeholder="Enter store name (e.g. Acme Hardware)" class="text-input" />
+        <div class="search-field-container">
+          <input id="browse-store-input" type="text" maxlength="50" autocomplete="off" placeholder="Enter store name (e.g. Acme Hardware)" class="text-input" />
+          <div id="browse-store-suggestions" class="suggestions-dropdown hidden" role="listbox" aria-label="Recent store suggestions"></div>
+        </div>
         <p id="browse-store-error" class="inline-error hidden" role="alert"></p>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline modal-close-btn">Cancel</button>

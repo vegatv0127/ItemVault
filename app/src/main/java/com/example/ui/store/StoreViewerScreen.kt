@@ -72,6 +72,7 @@ import com.example.R
 import com.example.data.model.ItemCategory
 import com.example.data.model.ItemRecord
 import com.example.data.model.StoreProfile
+import com.example.ui.components.ItemSearchBarWithSuggestions
 import com.example.ui.components.VaultItemImage
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.vault.ItemDetailSheet
@@ -184,41 +185,14 @@ fun StoreViewerScreen(
                     .widthIn(max = 900.dp)
                     .fillMaxSize(),
             ) {
-                OutlinedTextField(
-                    value = state.searchQuery,
-                    onValueChange = { viewModel.onSearchQueryChanged(it) },
-                    placeholder = { Text(stringResource(R.string.search_placeholder)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    trailingIcon = {
-                        if (state.searchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = { viewModel.onSearchQueryChanged("") },
-                                modifier = Modifier.testTag("store_clear_search_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.clear_search),
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .testTag("store_search_input"),
+                ItemSearchBarWithSuggestions(
+                    query = state.searchQuery,
+                    allItems = state.allItems,
+                    onQueryChanged = { viewModel.onSearchQueryChanged(it) },
+                    onSuggestionOpenItem = { selectedItem = it },
+                    inputTestTag = "store_search_input",
+                    clearTestTag = "store_clear_search_button",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
 
                 LazyRow(

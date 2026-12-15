@@ -29,6 +29,7 @@ sealed interface UiState<out T> {
 
 data class VaultDashboardState(
     val items: List<ItemRecord> = emptyList(),
+    val allItems: List<ItemRecord> = emptyList(),
     val totalCount: Int = 0,
     val isInitialLoading: Boolean = true,
     val isSyncingCloud: Boolean = true,
@@ -126,6 +127,7 @@ class VaultViewModel(
 
         VaultDashboardState(
             items = filtered,
+            allItems = sourceItems,
             totalCount = sourceItems.size,
             isInitialLoading = cloud is UiState.Loading && localItems.isEmpty(),
             isSyncingCloud = cloud is UiState.Loading,

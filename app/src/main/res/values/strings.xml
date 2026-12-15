@@ -69,4 +69,8 @@
     <string name="browse_another_store">Browse a Store</string>
     <string name="other_stores_short">Other Stores</string>
     <string name="browse_store_hint">Enter any store name to view its published item codes and photos.</string>
+    <string name="quick_suggestions">Quick picks</string>
+    <string name="matching_suggestions">Suggestions</string>
+    <string name="recent_stores">Recent stores</string>
+    <string name="fill_search_query">Filter by this item code</string>
 </resources>

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.stateIn
 
 data class StoreViewerUiState(
     val items: List<ItemRecord> = emptyList(),
+    val allItems: List<ItemRecord> = emptyList(),
     val totalCount: Int = 0,
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
@@ -74,6 +75,7 @@ class StoreViewerViewModel(
 
         StoreViewerUiState(
             items = filtered,
+            allItems = allItems,
             totalCount = allItems.size,
             isLoading = state is UiState.Loading,
             errorMessage = (state as? UiState.Error)?.message,

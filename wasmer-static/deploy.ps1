@@ -3,7 +3,7 @@ param(
     [string]$TargetDir = (Join-Path $HOME "itemvault-web")
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 
 if (-not (Get-Command wasmer -ErrorAction SilentlyContinue)) {
     Write-Host "Wasmer CLI is not installed. Installing Wasmer for Windows..." -ForegroundColor Yellow
@@ -11,29 +11,59 @@ if (-not (Get-Command wasmer -ErrorAction SilentlyContinue)) {
     $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 }
 
-if (-not [string]::IsNullOrWhiteSpace($Token)) {
-    & wasmer login $Token.Trim()
+# Forward Windows system proxy (e.g. 192.168.43.1:44355) to wasmer.exe if enabled
+if ([string]::IsNullOrWhiteSpace($env:HTTPS_PROXY)) {
+    try {
+        $inet = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings" -ErrorAction SilentlyContinue
+        if ($inet.ProxyEnable -eq 1 -and -not [string]::IsNullOrWhiteSpace($inet.ProxyServer)) {
+            $proxyVal = $inet.ProxyServer.Trim()
+            if ($proxyVal -notmatch '^[a-zA-Z]+://') { $proxyVal = "http://$proxyVal" }
+            $env:HTTP_PROXY = $proxyVal
+            $env:HTTPS_PROXY = $proxyVal
+            Write-Host "Using Windows system proxy: $proxyVal" -ForegroundColor Cyan
+        }
+    } catch {}
 }
 
-$whoamiOutput = (& wasmer whoami 2>$null)
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($whoamiOutput)) {
+# Quick connectivity check to Wasmer registry
+try {
+    $null = Invoke-WebRequest -Uri "https://registry.wasmer.io/graphql" -Method Head -TimeoutSec 10 -UseBasicParsing -ErrorAction Stop
+} catch {
+    if ($_.Exception.Response -eq $null) {
+        Write-Host "WARNING: Cannot reach https://registry.wasmer.io/graphql from this PC." -ForegroundColor Red
+        Write-Host "Check your internet connection, VPN, Windows Firewall, or HTTPS_PROXY settings." -ForegroundColor Yellow
+    }
+}
+
+if (-not [string]::IsNullOrWhiteSpace($Token)) {
+    $cleanToken = $Token.Trim()
+    if ($cleanToken -match 'wap_.*wap_') {
+        throw "It looks like the token was pasted twice. Pass only ONE 'wap_...' token."
+    }
+    $env:WASMER_TOKEN = $cleanToken
+    & wasmer login $cleanToken 2>$null | Out-Null
+}
+
+$whoamiOutput = & wasmer whoami 2>&1
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($whoamiOutput -join ""))) {
     Write-Host "Not logged in to Wasmer." -ForegroundColor Yellow
     Write-Host "Create a personal access token at: https://wasmer.io/settings/access-tokens" -ForegroundColor Cyan
     $pastedToken = Read-Host "Paste your Wasmer access token (or press Enter to try browser login)"
     if (-not [string]::IsNullOrWhiteSpace($pastedToken)) {
-        & wasmer login $pastedToken.Trim()
+        $env:WASMER_TOKEN = $pastedToken.Trim()
+        & wasmer login $pastedToken.Trim() 2>$null | Out-Null
     } else {
         & wasmer login
     }
-    $whoamiOutput = (& wasmer whoami 2>$null)
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($whoamiOutput)) {
-        throw "Wasmer login failed. Run 'wasmer login <YOUR_TOKEN>' and try again."
+    $whoamiOutput = & wasmer whoami 2>&1
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($whoamiOutput -join ""))) {
+        throw "Wasmer login failed: $($whoamiOutput -join ' ')"
     }
 }
 
 $rawWhoami = ($whoamiOutput -join " ").Trim()
 $owner = ""
-if ($rawWhoami -match 'as user\s+"([^"]+)"') {
+if ($rawWhoami -match 'as user\s+"?([^\s"]+)"?') {
     $owner = $Matches[1].Trim()
 } elseif ($rawWhoami -match '^[a-zA-Z0-9_-]+$') {
     $owner = $rawWhoami

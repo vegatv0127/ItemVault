@@ -79,6 +79,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -94,11 +95,14 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.local.RecentStoreHistory
 import com.example.data.model.ItemCategory
 import com.example.data.model.ItemRecord
 import com.example.data.model.StoreProfile
 import com.example.data.repository.StoreViewerRepository
 import com.example.ui.auth.signOutUser
+import com.example.ui.components.ItemSearchBarWithSuggestions
+import com.example.ui.components.StoreSuggestionsDropdown
 import com.example.ui.components.VaultItemImage
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.google.firebase.Firebase
@@ -460,42 +464,15 @@ fun VaultScreen(
                     }
                 }
 
-                // Search Bar
-                OutlinedTextField(
-                    value = state.searchQuery,
-                    onValueChange = { viewModel.onSearchQueryChanged(it) },
-                    placeholder = { Text(stringResource(R.string.search_placeholder)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    trailingIcon = {
-                        if (state.searchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = { viewModel.onSearchQueryChanged("") },
-                                modifier = Modifier.testTag("clear_search_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.clear_search),
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .testTag("search_items_input"),
+                // Search Bar with Auto-Suggestions
+                ItemSearchBarWithSuggestions(
+                    query = state.searchQuery,
+                    allItems = state.allItems,
+                    onQueryChanged = { viewModel.onSearchQueryChanged(it) },
+                    onSuggestionOpenItem = { selectedItem = it },
+                    inputTestTag = "search_items_input",
+                    clearTestTag = "clear_search_button",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
 
                 // Category Filter Chips
@@ -719,15 +696,18 @@ private fun BrowseStoreDialog(
     onDismiss: () -> Unit,
     onStoreFound: (StoreProfile) -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val recentStores = remember(context) { RecentStoreHistory.getRecentStoreNames(context) }
     var storeName by remember { mutableStateOf("") }
+    var isInputFocused by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     val storeNotFoundTemplate = stringResource(R.string.store_not_found)
     val storeInvalidMsg = stringResource(R.string.store_name_invalid)
 
-    val triggerLookup: () -> Unit = {
-        val trimmed = storeName.trim()
+    val triggerLookup: (String) -> Unit = { candidateName ->
+        val trimmed = candidateName.trim()
         if (trimmed.length < 2) {
             errorMsg = storeInvalidMsg
         } else {
@@ -741,6 +721,7 @@ private fun BrowseStoreDialog(
                         if (profile == null) {
                             errorMsg = String.format(storeNotFoundTemplate, trimmed)
                         } else {
+                            RecentStoreHistory.recordStoreName(context, profile.storeName)
                             onStoreFound(profile)
                         }
                     },
@@ -783,12 +764,24 @@ private fun BrowseStoreDialog(
                     isError = errorMsg != null,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(
-                        onSearch = { if (!isLoading) triggerLookup() },
+                        onSearch = { if (!isLoading) triggerLookup(storeName) },
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onFocusChanged { isInputFocused = it.isFocused }
                         .testTag("browse_store_name_input"),
+                )
+                StoreSuggestionsDropdown(
+                    query = storeName,
+                    recentStores = recentStores,
+                    visible = (isInputFocused || storeName.isNotEmpty()) && !isLoading,
+                    onSelectStore = { selected ->
+                        storeName = selected
+                        errorMsg = null
+                        triggerLookup(selected)
+                    },
+                    testTagPrefix = "browse_store",
                 )
                 if (errorMsg != null) {
                     Text(
@@ -801,7 +794,7 @@ private fun BrowseStoreDialog(
         },
         confirmButton = {
             Button(
-                onClick = triggerLookup,
+                onClick = { triggerLookup(storeName) },
                 enabled = !isLoading,
                 modifier = Modifier.testTag("browse_store_confirm_button"),
             ) {

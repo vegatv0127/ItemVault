@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -60,8 +61,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.data.local.RecentStoreHistory
 import com.example.data.model.StoreProfile
 import com.example.data.repository.StoreViewerRepository
+import com.example.ui.components.StoreSuggestionsDropdown
 import kotlinx.coroutines.launch
 
 @Composable
@@ -77,15 +80,17 @@ fun AuthScreen(
     var isButtonLoading by remember { mutableStateOf(false) }
     var authErrorMessage by remember { mutableStateOf<String?>(null) }
 
+    val recentStores = remember(context) { RecentStoreHistory.getRecentStoreNames(context) }
     var storeNameInput by remember { mutableStateOf("") }
+    var isStoreInputFocused by remember { mutableStateOf(false) }
     var isLookingUpStore by remember { mutableStateOf(false) }
     var storeLookupError by remember { mutableStateOf<String?>(null) }
 
     val storeNotFoundTemplate = stringResource(R.string.store_not_found)
     val storeInvalidMsg = stringResource(R.string.store_name_invalid)
 
-    val triggerStoreLookup: () -> Unit = {
-        val trimmed = storeNameInput.trim()
+    val triggerStoreLookup: (String) -> Unit = { candidateName ->
+        val trimmed = candidateName.trim()
         if (trimmed.length < 2) {
             storeLookupError = storeInvalidMsg
         } else {
@@ -99,6 +104,7 @@ fun AuthScreen(
                         if (profile == null) {
                             storeLookupError = String.format(storeNotFoundTemplate, trimmed)
                         } else {
+                            RecentStoreHistory.recordStoreName(context, profile.storeName)
                             onStoreFound(profile)
                         }
                     },
@@ -225,12 +231,25 @@ fun AuthScreen(
                             isError = storeLookupError != null,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(
-                                onSearch = { if (!isLookingUpStore) triggerStoreLookup() },
+                                onSearch = { if (!isLookingUpStore) triggerStoreLookup(storeNameInput) },
                             ),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .onFocusChanged { isStoreInputFocused = it.isFocused }
                                 .testTag("store_name_input"),
+                        )
+
+                        StoreSuggestionsDropdown(
+                            query = storeNameInput,
+                            recentStores = recentStores,
+                            visible = isStoreInputFocused && !isLookingUpStore,
+                            onSelectStore = { selected ->
+                                storeNameInput = selected
+                                storeLookupError = null
+                                triggerStoreLookup(selected)
+                            },
+                            testTagPrefix = "auth_store",
                         )
 
                         if (storeLookupError != null) {
@@ -242,7 +261,7 @@ fun AuthScreen(
                         }
 
                         Button(
-                            onClick = triggerStoreLookup,
+                            onClick = { triggerStoreLookup(storeNameInput) },
                             enabled = !isLookingUpStore,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(

@@ -3,6 +3,7 @@ import {
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
   signOut,
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
@@ -33,6 +34,8 @@ const FIREBASE_CONFIG = {
 
 const FIRESTORE_DATABASE_ID =
   "ai-studio-android-itemvaul-cab42a9c-70af-446f-962a-1599b81be152";
+const GOOGLE_WEB_CLIENT_ID =
+  "1072836761748-59n4del71vc7onjl2a8k3r4jfdfa5r3m.apps.googleusercontent.com";
 
 const CATEGORIES = ["All", "General", "Parts", "Electronics", "Tools", "Stock", "Other"];
 const LOCAL_GUEST_UID = "local_browser_vault";
@@ -40,12 +43,14 @@ const IDB_NAME = "ItemVaultWebDB";
 const IDB_STORE = "items";
 const THEME_KEY = "itemvault_theme";
 const LOCAL_MODE_KEY = "itemvault_local_mode";
+const RECENT_STORES_KEY = "itemvault_recent_stores";
 
 const app = initializeApp(FIREBASE_CONFIG);
 const auth = getAuth(app);
 const db = getFirestore(app, FIRESTORE_DATABASE_ID);
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
+let gisInitialized = false;
 
 // -------------------- Helpers --------------------
 
@@ -354,6 +359,56 @@ function renderCategoryChips(containerEl, selectedCategory, onSelect) {
   }
 }
 
+function getRecentStores() {
+  try {
+    const raw = localStorage.getItem(RECENT_STORES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((s) => typeof s === "string" && s.trim().length > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordRecentStore(storeName) {
+  const clean = String(storeName || "").trim();
+  if (!clean) return;
+  const current = getRecentStores().filter((s) => s.toLowerCase() !== clean.toLowerCase());
+  current.unshift(clean);
+  try {
+    localStorage.setItem(RECENT_STORES_KEY, JSON.stringify(current.slice(0, 8)));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+function rankItemSuggestions(queryText, items) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const q = String(queryText || "").trim().toLowerCase();
+  if (!q) return [];
+
+  const scored = [];
+  for (const item of items) {
+    const code = String(item.itemCode || "").toLowerCase();
+    const label = String(item.label || "").toLowerCase();
+    const notes = String(item.notes || "").toLowerCase();
+    const cat = String(item.category || "").toLowerCase();
+    let score = -1;
+    if (code === q) score = 0;
+    else if (code.startsWith(q)) score = 1;
+    else if (label.startsWith(q)) score = 2;
+    else if (code.includes(q)) score = 3;
+    else if (label.includes(q)) score = 4;
+    else if (cat.startsWith(q)) score = 5;
+    else if (notes.includes(q) || cat.includes(q)) score = 6;
+    if (score >= 0) {
+      scored.push({ score, item });
+    }
+  }
+  scored.sort((a, b) => a.score - b.score);
+  return scored.slice(0, 6).map((entry) => entry.item);
+}
+
 function filterItems(items, queryText, category) {
   const q = queryText.trim().toLowerCase();
   return items.filter((item) => {
@@ -363,7 +418,8 @@ function filterItems(items, queryText, category) {
     return (
       (item.itemCode || "").toLowerCase().includes(q) ||
       (item.label || "").toLowerCase().includes(q) ||
-      (item.notes || "").toLowerCase().includes(q)
+      (item.notes || "").toLowerCase().includes(q) ||
+      (item.category || "").toLowerCase().includes(q)
     );
   });
 }
@@ -769,6 +825,7 @@ function openBrowseStoreModal() {
   const errEl = document.getElementById("browse-store-error");
   errEl.classList.add("hidden");
   errEl.textContent = "";
+  document.getElementById("browse-store-suggestions").classList.add("hidden");
   openModal(browseStoreModal);
   document.getElementById("browse-store-input").focus();
 }
@@ -1112,6 +1169,9 @@ async function findPublicStore(rawName) {
 
 function openPublicStore(storeProfile) {
   stopPublicStoreListener();
+  if (storeProfile && storeProfile.storeName) {
+    recordRecentStore(storeProfile.storeName);
+  }
   state.viewingStore = storeProfile;
   state.storeItems = [];
   state.storeSearch = "";
@@ -1119,6 +1179,7 @@ function openPublicStore(storeProfile) {
   state.storeLoading = true;
   state.storeError = "";
   document.getElementById("store-search-input").value = "";
+  document.getElementById("store-search-suggestions").classList.add("hidden");
 
   const nextUrl = new URL(window.location.href);
   nextUrl.searchParams.set("store", storeProfile.storeSlug);
@@ -1173,18 +1234,18 @@ function bindEvents() {
   document.getElementById("auth-theme-toggle").addEventListener("click", toggleTheme);
   document.getElementById("vault-theme-toggle").addEventListener("click", toggleTheme);
 
-  // Welcome store lookup
-  document.getElementById("auth-store-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
+  // Welcome store lookup + recent store auto-suggestions
+  const lookupAuthStore = async (rawStoreName) => {
     const input = document.getElementById("auth-store-input");
     const errEl = document.getElementById("auth-store-error");
     const btn = document.getElementById("auth-store-submit");
+    const targetName = typeof rawStoreName === "string" ? rawStoreName : input.value;
     errEl.classList.add("hidden");
     btn.disabled = true;
     try {
-      const profile = await findPublicStore(input.value);
+      const profile = await findPublicStore(targetName);
       if (!profile) {
-        errEl.textContent = `No store found for "${input.value.trim()}". Check the store name and try again.`;
+        errEl.textContent = `No store found for "${targetName.trim()}". Check the store name and try again.`;
         errEl.classList.remove("hidden");
       } else {
         openPublicStore(profile);
@@ -1195,6 +1256,21 @@ function bindEvents() {
     } finally {
       btn.disabled = false;
     }
+  };
+
+  document.getElementById("auth-store-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    document.getElementById("auth-store-suggestions").classList.add("hidden");
+    await lookupAuthStore();
+  });
+
+  setupStoreAutocomplete({
+    inputEl: document.getElementById("auth-store-input"),
+    dropdownEl: document.getElementById("auth-store-suggestions"),
+    onSelectStore: async (storeName) => {
+      document.getElementById("auth-store-input").value = storeName;
+      await lookupAuthStore(storeName);
+    },
   });
 
   // Local browser vault button
@@ -1202,8 +1278,53 @@ function bindEvents() {
     startLocalVaultSession();
   });
 
-  // Google Sign-In button
-  const triggerGoogleSignIn = async () => {
+  // Google Identity Services + Firebase Popup Fallback
+  const handleGisCredential = async (response) => {
+    const errBanner = document.getElementById("auth-error-banner");
+    errBanner.classList.add("hidden");
+    try {
+      const cred = GoogleAuthProvider.credential(response.credential);
+      await signInWithCredential(auth, cred);
+      state.isLocalMode = false;
+      sessionStorage.removeItem(LOCAL_MODE_KEY);
+    } catch (err) {
+      const msg = err.message || "Google Sign-In failed.";
+      errBanner.textContent = msg;
+      errBanner.classList.remove("hidden");
+      showToast(msg);
+    }
+  };
+
+  const initGoogleIdentityServices = () => {
+    if (gisInitialized || !window.google?.accounts?.id) return false;
+    gisInitialized = true;
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE_WEB_CLIENT_ID,
+      callback: handleGisCredential,
+      auto_select: false,
+      ux_mode: "popup",
+      context: "signin",
+    });
+
+    const wrap = document.getElementById("gis-button-wrap");
+    const fallbackBtn = document.getElementById("google-signin-btn");
+    if (wrap) {
+      wrap.replaceChildren();
+      window.google.accounts.id.renderButton(wrap, {
+        theme: document.documentElement.getAttribute("data-theme") === "dark" ? "filled_black" : "outline",
+        size: "large",
+        shape: "pill",
+        text: "continue_with",
+        logo_alignment: "left",
+        width: Math.min(400, Math.max(260, wrap.parentElement?.clientWidth || 360)),
+      });
+      wrap.classList.remove("hidden");
+      fallbackBtn?.classList.add("hidden");
+    }
+    return true;
+  };
+
+  const triggerPopupSignIn = async () => {
     const errBanner = document.getElementById("auth-error-banner");
     const btn = document.getElementById("google-signin-btn");
     errBanner.classList.add("hidden");
@@ -1228,10 +1349,29 @@ function bindEvents() {
       btn.disabled = false;
     }
   };
-  document.getElementById("google-signin-btn").addEventListener("click", triggerGoogleSignIn);
+
+  if (!initGoogleIdentityServices()) {
+    let attempts = 0;
+    const gisTimer = setInterval(() => {
+      attempts += 1;
+      if (initGoogleIdentityServices() || attempts >= 25) {
+        clearInterval(gisTimer);
+      }
+    }, 200);
+  }
+
+  document.getElementById("google-signin-btn").addEventListener("click", triggerPopupSignIn);
   document.getElementById("menu-switch-google").addEventListener("click", () => {
     document.getElementById("vault-account-menu").classList.add("hidden");
-    triggerGoogleSignIn();
+    if (window.google?.accounts?.id && gisInitialized) {
+      window.google.accounts.id.prompt((notification) => {
+        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+          triggerPopupSignIn();
+        }
+      });
+    } else {
+      triggerPopupSignIn();
+    }
   });
 
   // Vault topbar & menu
@@ -1282,6 +1422,9 @@ function bindEvents() {
     sessionStorage.removeItem(LOCAL_MODE_KEY);
     state.vaultItems = [];
     state.ownerStore = null;
+    if (window.google?.accounts?.id) {
+      window.google.accounts.id.disableAutoSelect();
+    }
     if (state.user) {
       await signOut(auth);
     }
@@ -1301,16 +1444,25 @@ function bindEvents() {
     openStoreSettingsModal();
   });
 
-  // Vault search
+  // Vault search + auto-suggestions
   const vaultSearchInput = document.getElementById("vault-search-input");
-  vaultSearchInput.addEventListener("input", () => {
-    state.vaultSearch = vaultSearchInput.value;
-    renderVaultScreen();
+  const vaultSuggestionsEl = document.getElementById("vault-search-suggestions");
+  const vaultSearchController = setupItemSearchAutocomplete({
+    inputEl: vaultSearchInput,
+    dropdownEl: vaultSuggestionsEl,
+    getItems: () => state.vaultItems,
+    onQueryChange: (val) => {
+      state.vaultSearch = val;
+      renderVaultScreen();
+    },
+    onOpenItem: (item) => openDetailModal(item, false),
   });
   document.getElementById("vault-clear-search").addEventListener("click", () => {
     state.vaultSearch = "";
     vaultSearchInput.value = "";
     renderVaultScreen();
+    vaultSearchInput.focus();
+    vaultSearchController.refresh();
   });
 
   // Add FAB
@@ -1446,18 +1598,18 @@ function bindEvents() {
     }
   });
 
-  // Browse other store modal (while logged in / local)
-  document.getElementById("browse-store-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
+  // Browse other store modal (while logged in / local) + recent store auto-suggestions
+  const lookupBrowseStore = async (rawStoreName) => {
     const input = document.getElementById("browse-store-input");
     const errEl = document.getElementById("browse-store-error");
     const btn = document.getElementById("browse-store-submit");
+    const targetName = typeof rawStoreName === "string" ? rawStoreName : input.value;
     errEl.classList.add("hidden");
     btn.disabled = true;
     try {
-      const profile = await findPublicStore(input.value);
+      const profile = await findPublicStore(targetName);
       if (!profile) {
-        errEl.textContent = `No store found for "${input.value.trim()}". Check the store name and try again.`;
+        errEl.textContent = `No store found for "${targetName.trim()}". Check the store name and try again.`;
         errEl.classList.remove("hidden");
       } else {
         closeAllModals();
@@ -1469,6 +1621,21 @@ function bindEvents() {
     } finally {
       btn.disabled = false;
     }
+  };
+
+  document.getElementById("browse-store-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    document.getElementById("browse-store-suggestions").classList.add("hidden");
+    await lookupBrowseStore();
+  });
+
+  setupStoreAutocomplete({
+    inputEl: document.getElementById("browse-store-input"),
+    dropdownEl: document.getElementById("browse-store-suggestions"),
+    onSelectStore: async (storeName) => {
+      document.getElementById("browse-store-input").value = storeName;
+      await lookupBrowseStore(storeName);
+    },
   });
 
   // Public Store Viewer controls
@@ -1483,14 +1650,23 @@ function bindEvents() {
     }
   });
   const storeSearchInput = document.getElementById("store-search-input");
-  storeSearchInput.addEventListener("input", () => {
-    state.storeSearch = storeSearchInput.value;
-    renderStoreViewer();
+  const storeSuggestionsEl = document.getElementById("store-search-suggestions");
+  const storeSearchController = setupItemSearchAutocomplete({
+    inputEl: storeSearchInput,
+    dropdownEl: storeSuggestionsEl,
+    getItems: () => state.storeItems,
+    onQueryChange: (val) => {
+      state.storeSearch = val;
+      renderStoreViewer();
+    },
+    onOpenItem: (item) => openDetailModal(item, true),
   });
   document.getElementById("store-clear-search").addEventListener("click", () => {
     state.storeSearch = "";
     storeSearchInput.value = "";
     renderStoreViewer();
+    storeSearchInput.focus();
+    storeSearchController.refresh();
   });
 
   // Modal close handlers
@@ -1500,6 +1676,288 @@ function bindEvents() {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeAllModals();
+  });
+}
+
+function setupItemSearchAutocomplete({ inputEl, dropdownEl, getItems, onQueryChange, onOpenItem }) {
+  let isOpen = false;
+  let activeIndex = -1;
+  let currentMatches = [];
+  const containerEl = inputEl.closest(".search-field-container") || dropdownEl.parentElement;
+
+  const hide = () => {
+    isOpen = false;
+    activeIndex = -1;
+    dropdownEl.classList.add("hidden");
+  };
+
+  const highlightActive = () => {
+    const rows = dropdownEl.querySelectorAll(".suggestion-item");
+    rows.forEach((row, idx) => {
+      row.classList.toggle("active", idx === activeIndex);
+      row.setAttribute("aria-selected", idx === activeIndex ? "true" : "false");
+    });
+    if (activeIndex >= 0 && rows[activeIndex]) {
+      rows[activeIndex].scrollIntoView({ block: "nearest" });
+    }
+  };
+
+  const render = () => {
+    const q = inputEl.value;
+    if (!isOpen || !q.trim()) {
+      currentMatches = [];
+      dropdownEl.classList.add("hidden");
+      dropdownEl.replaceChildren();
+      return;
+    }
+    currentMatches = rankItemSuggestions(q, getItems());
+    if (currentMatches.length === 0) {
+      dropdownEl.classList.add("hidden");
+      dropdownEl.replaceChildren();
+      return;
+    }
+
+    dropdownEl.replaceChildren();
+    const header = document.createElement("div");
+    header.className = "suggestions-header";
+    header.textContent = "Matching items";
+    dropdownEl.appendChild(header);
+
+    currentMatches.forEach((item, idx) => {
+      const row = document.createElement("div");
+      row.className = `suggestion-item${idx === activeIndex ? " active" : ""}`;
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", idx === activeIndex ? "true" : "false");
+
+      const src = toDisplaySrc(item.localImageDataUrl, item.imageBase64);
+      if (src) {
+        const img = document.createElement("img");
+        img.className = "suggestion-thumb";
+        img.src = src;
+        img.alt = item.itemCode;
+        row.appendChild(img);
+      } else {
+        const thumbEmpty = document.createElement("div");
+        thumbEmpty.className = "suggestion-thumb-empty";
+        thumbEmpty.textContent = "IMG";
+        row.appendChild(thumbEmpty);
+      }
+
+      const body = document.createElement("div");
+      body.className = "suggestion-body";
+      const codeEl = document.createElement("div");
+      codeEl.className = "suggestion-code";
+      codeEl.textContent = item.itemCode;
+      const metaEl = document.createElement("div");
+      metaEl.className = "suggestion-meta";
+      metaEl.textContent = item.label ? `${item.label} · ${item.category}` : item.category;
+      body.appendChild(codeEl);
+      body.appendChild(metaEl);
+      row.appendChild(body);
+
+      const fillBtn = document.createElement("button");
+      fillBtn.type = "button";
+      fillBtn.className = "suggestion-fill-btn";
+      fillBtn.textContent = "Filter";
+      fillBtn.title = "Fill search query without opening";
+      fillBtn.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        inputEl.value = item.itemCode;
+        hide();
+        onQueryChange(item.itemCode);
+      });
+      row.appendChild(fillBtn);
+
+      row.addEventListener("mousedown", (e) => {
+        if (e.target === fillBtn) return;
+        e.preventDefault();
+        inputEl.value = item.itemCode;
+        hide();
+        onQueryChange(item.itemCode);
+        onOpenItem(item);
+      });
+
+      dropdownEl.appendChild(row);
+    });
+
+    dropdownEl.classList.remove("hidden");
+  };
+
+  inputEl.addEventListener("focus", () => {
+    isOpen = true;
+    activeIndex = -1;
+    render();
+  });
+
+  inputEl.addEventListener("input", () => {
+    isOpen = true;
+    activeIndex = -1;
+    onQueryChange(inputEl.value);
+    render();
+  });
+
+  inputEl.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      if (!isOpen) {
+        isOpen = true;
+        render();
+      }
+      if (currentMatches.length > 0) {
+        e.preventDefault();
+        activeIndex = (activeIndex + 1) % currentMatches.length;
+        highlightActive();
+      }
+    } else if (e.key === "ArrowUp") {
+      if (isOpen && currentMatches.length > 0) {
+        e.preventDefault();
+        activeIndex = activeIndex <= 0 ? currentMatches.length - 1 : activeIndex - 1;
+        highlightActive();
+      }
+    } else if (e.key === "Enter") {
+      if (isOpen && activeIndex >= 0 && currentMatches[activeIndex]) {
+        e.preventDefault();
+        const chosen = currentMatches[activeIndex];
+        inputEl.value = chosen.itemCode;
+        hide();
+        onQueryChange(chosen.itemCode);
+        onOpenItem(chosen);
+      } else {
+        hide();
+      }
+    } else if (e.key === "Escape" && isOpen) {
+      e.preventDefault();
+      e.stopPropagation();
+      hide();
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (containerEl && !containerEl.contains(e.target)) {
+      hide();
+    }
+  });
+
+  return {
+    refresh: () => {
+      isOpen = true;
+      activeIndex = -1;
+      render();
+    },
+    hide,
+  };
+}
+
+function setupStoreAutocomplete({ inputEl, dropdownEl, onSelectStore }) {
+  let isOpen = false;
+  let activeIndex = -1;
+  let currentMatches = [];
+  const containerEl = inputEl.closest(".search-field-container") || dropdownEl.parentElement;
+
+  const hide = () => {
+    isOpen = false;
+    activeIndex = -1;
+    dropdownEl.classList.add("hidden");
+  };
+
+  const highlightActive = () => {
+    const rows = dropdownEl.querySelectorAll(".suggestion-item");
+    rows.forEach((row, idx) => {
+      row.classList.toggle("active", idx === activeIndex);
+      row.setAttribute("aria-selected", idx === activeIndex ? "true" : "false");
+    });
+  };
+
+  const render = () => {
+    if (!isOpen) {
+      dropdownEl.classList.add("hidden");
+      return;
+    }
+    const q = inputEl.value.trim().toLowerCase();
+    currentMatches = getRecentStores()
+      .filter((name) => (!q || name.toLowerCase().includes(q)) && name.toLowerCase() !== q)
+      .slice(0, 5);
+
+    if (currentMatches.length === 0) {
+      dropdownEl.classList.add("hidden");
+      dropdownEl.replaceChildren();
+      return;
+    }
+
+    dropdownEl.replaceChildren();
+    const header = document.createElement("div");
+    header.className = "suggestions-header";
+    header.textContent = "Recent stores";
+    dropdownEl.appendChild(header);
+
+    currentMatches.forEach((storeName, idx) => {
+      const row = document.createElement("div");
+      row.className = `suggestion-item${idx === activeIndex ? " active" : ""}`;
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", idx === activeIndex ? "true" : "false");
+      row.innerHTML = `<svg viewBox="0 0 24 24" class="store-suggestion-icon" aria-hidden="true"><path fill="currentColor" d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>`;
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "store-suggestion-name";
+      nameSpan.textContent = storeName;
+      row.appendChild(nameSpan);
+
+      row.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        hide();
+        onSelectStore(storeName);
+      });
+
+      dropdownEl.appendChild(row);
+    });
+
+    dropdownEl.classList.remove("hidden");
+  };
+
+  inputEl.addEventListener("focus", () => {
+    isOpen = true;
+    activeIndex = -1;
+    render();
+  });
+
+  inputEl.addEventListener("input", () => {
+    isOpen = true;
+    activeIndex = -1;
+    render();
+  });
+
+  inputEl.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      if (!isOpen) {
+        isOpen = true;
+        render();
+      }
+      if (currentMatches.length > 0) {
+        e.preventDefault();
+        activeIndex = (activeIndex + 1) % currentMatches.length;
+        highlightActive();
+      }
+    } else if (e.key === "ArrowUp") {
+      if (isOpen && currentMatches.length > 0) {
+        e.preventDefault();
+        activeIndex = activeIndex <= 0 ? currentMatches.length - 1 : activeIndex - 1;
+        highlightActive();
+      }
+    } else if (e.key === "Enter" && isOpen && activeIndex >= 0 && currentMatches[activeIndex]) {
+      e.preventDefault();
+      const chosen = currentMatches[activeIndex];
+      hide();
+      onSelectStore(chosen);
+    } else if (e.key === "Escape" && isOpen) {
+      e.preventDefault();
+      e.stopPropagation();
+      hide();
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (containerEl && !containerEl.contains(e.target)) {
+      hide();
+    }
   });
 }
 
