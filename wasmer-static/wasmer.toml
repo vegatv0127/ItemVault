@@ -1,0 +1,19 @@
+[package]
+name = "itemvault-static"
+version = "1.0.0"
+description = "ItemVault static web app for saving, syncing, and browsing item codes and images"
+entrypoint = "start"
+
+[dependencies]
+"wasmer/static-web-server" = "^1"
+
+[fs]
+"/public" = "public"
+
+[[command]]
+name = "start"
+module = "wasmer/static-web-server:webserver"
+runner = "wasi"
+
+[command.annotations.wasi]
+main-args = ["--root", "/public"]

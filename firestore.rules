@@ -1,0 +1,241 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStoreSlug(slug) {
+      return slug is string &&
+             slug.size() >= 2 &&
+             slug.size() <= 40 &&
+             slug.matches('^[a-z0-9][a-z0-9\\-]*[a-z0-9]$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(category) {
+      return category in ['General', 'Parts', 'Electronics', 'Tools', 'Stock', 'Other'];
+    }
+
+    function isValidVaultItem(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.itemCode is string &&
+             data.itemCode.size() >= 1 &&
+             data.itemCode.size() <= 64 &&
+             data.label is string &&
+             data.label.size() <= 80 &&
+             data.category is string &&
+             isValidCategory(data.category) &&
+             data.notes is string &&
+             data.notes.size() <= 300 &&
+             data.imageBase64 is string &&
+             data.imageBase64.size() <= 450000;
+    }
+
+    function isValidStoreProfile(data, storeSlug) {
+      return data.ownerId is string &&
+             data.ownerId == request.auth.uid &&
+             data.storeSlug is string &&
+             data.storeSlug == storeSlug &&
+             isValidStoreSlug(data.storeSlug) &&
+             data.storeName is string &&
+             data.storeName.size() >= 2 &&
+             data.storeName.size() <= 50;
+    }
+
+    function isValidStoreItem(data) {
+      return data.itemCode is string &&
+             data.itemCode.size() >= 1 &&
+             data.itemCode.size() <= 64 &&
+             data.label is string &&
+             data.label.size() <= 80 &&
+             data.category is string &&
+             isValidCategory(data.category) &&
+             data.notes is string &&
+             data.notes.size() <= 300 &&
+             data.imageBase64 is string &&
+             data.imageBase64.size() <= 450000;
+    }
+
+    function isStoreOwner(storeSlug) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/stores/$(storeSlug)) &&
+             get(/databases/$(database)/documents/stores/$(storeSlug)).data.ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/items/{itemId} {
+      allow get: if isOwner(userId) && isValidId(itemId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'itemCode',
+                         'label',
+                         'category',
+                         'notes',
+                         'imageBase64',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'itemCode',
+                         'label',
+                         'category',
+                         'notes',
+                         'imageBase64',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidVaultItem(incoming()) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time;
+
+      allow update: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       isValidVaultItem(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'itemCode',
+                         'label',
+                         'category',
+                         'notes',
+                         'imageBase64',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(itemId);
+    }
+
+    // Stores: Publicly readable ONLY by exact storeSlug (no unauthenticated listing/scraping).
+    // Signed-in owners can query their own store with whereEqualTo("ownerId", uid).
+    match /stores/{storeSlug} {
+      allow get: if isValidStoreSlug(storeSlug);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidStoreSlug(storeSlug) &&
+                       incoming().keys().hasAll([
+                         'ownerId',
+                         'storeSlug',
+                         'storeName',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId',
+                         'storeSlug',
+                         'storeName',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidStoreProfile(incoming(), storeSlug) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       isValidStoreSlug(storeSlug) &&
+                       isValidStoreProfile(incoming(), storeSlug) &&
+                       existing().ownerId == request.auth.uid &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().storeSlug == existing().storeSlug &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'storeName',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() &&
+                       isValidStoreSlug(storeSlug) &&
+                       existing().ownerId == request.auth.uid;
+
+      // Publicly viewable items under a known storeSlug (writes strictly locked to store owner).
+      match /items/{itemId} {
+        allow get: if isValidStoreSlug(storeSlug) && isValidId(itemId);
+        allow list: if isValidStoreSlug(storeSlug);
+
+        allow create: if isSignedIn() &&
+                         isValidStoreSlug(storeSlug) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll([
+                           'itemCode',
+                           'label',
+                           'category',
+                           'notes',
+                           'imageBase64',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'itemCode',
+                           'label',
+                           'category',
+                           'notes',
+                           'imageBase64',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         isValidStoreItem(incoming()) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isStoreOwner(storeSlug);
+
+        allow update: if isSignedIn() &&
+                         isValidStoreSlug(storeSlug) &&
+                         isValidId(itemId) &&
+                         isValidStoreItem(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'itemCode',
+                           'label',
+                           'category',
+                           'notes',
+                           'imageBase64',
+                           'updatedAt'
+                         ]) &&
+                         isStoreOwner(storeSlug);
+
+        allow delete: if isSignedIn() &&
+                         isValidStoreSlug(storeSlug) &&
+                         isValidId(itemId) &&
+                         isStoreOwner(storeSlug);
+      }
+    }
+  }
+}

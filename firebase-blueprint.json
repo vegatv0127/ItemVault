@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "VaultItem": {
+      "title": "VaultItem",
+      "description": "An inventory record storing an item code, compressed item image, and catalog metadata.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID of the owner."
+        },
+        "itemCode": {
+          "type": "string",
+          "description": "Item code, SKU, or barcode value (1-64 characters)."
+        },
+        "label": {
+          "type": "string",
+          "description": "Optional human-readable label for the item (0-80 characters)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["General", "Parts", "Electronics", "Tools", "Stock", "Other"],
+          "description": "Category tag for organizing items."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional description or storage location notes (0-300 characters)."
+        },
+        "imageBase64": {
+          "type": "string",
+          "description": "JPEG-compressed Base64-encoded image synced via Firestore."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() upon creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation and update."
+        }
+      },
+      "required": [
+        "userId",
+        "itemCode",
+        "label",
+        "category",
+        "notes",
+        "imageBase64",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreProfile": {
+      "title": "StoreProfile",
+      "description": "Publicly addressable store metadata mapped by normalized storeSlug.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID of the store owner."
+        },
+        "storeSlug": {
+          "type": "string",
+          "description": "Normalized lowercase URL/search slug for the store (2-40 chars)."
+        },
+        "storeName": {
+          "type": "string",
+          "description": "Display name of the store (2-50 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() upon creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation and update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "storeSlug",
+        "storeName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreItem": {
+      "title": "StoreItem",
+      "description": "Read-only public catalog item published under a store.",
+      "type": "object",
+      "properties": {
+        "itemCode": {
+          "type": "string",
+          "description": "Item code, SKU, or barcode value (1-64 characters)."
+        },
+        "label": {
+          "type": "string",
+          "description": "Optional human-readable label for the item (0-80 characters)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["General", "Parts", "Electronics", "Tools", "Stock", "Other"],
+          "description": "Category tag for organizing items."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional description or storage location notes (0-300 characters)."
+        },
+        "imageBase64": {
+          "type": "string",
+          "description": "JPEG-compressed Base64-encoded image."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "itemCode",
+        "label",
+        "category",
+        "notes",
+        "imageBase64",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/VaultItem"
+      },
+      "description": "User-isolated subcollection storing saved item codes and images."
+    },
+    "/stores/{storeSlug}": {
+      "schema": {
+        "$ref": "#/entities/StoreProfile"
+      },
+      "description": "Publicly readable-by-exact-slug store metadata owned by a signed-in user."
+    },
+    "/stores/{storeSlug}/items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/StoreItem"
+      },
+      "description": "Publicly viewable items for a specific store name without login."
+    }
+  }
+}

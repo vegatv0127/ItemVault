@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#181A1F" />
+  <title>ItemVault — Item Codes &amp; Visual Catalog</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- WELCOME / LANDING VIEW -->
+    <section id="auth-view" class="view auth-view" aria-label="Welcome and store lookup">
+      <div class="auth-container">
+        <header class="brand-row">
+          <div class="brand-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="icon">
+              <path fill="currentColor" d="M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13-2h-2v2h2v-2zm0 4h-2v2h2v-2zm2-2h-2v2h2v-2zm0 4h-2v2h2v-2zm-4-4h-2v2h2v-2zm0 4h-2v2h2v-2zm4-4h-2v2h2v-2z"/>
+            </svg>
+          </div>
+          <span class="brand-name">ItemVault</span>
+          <button id="auth-theme-toggle" type="button" class="icon-btn subtle-btn push-right" title="Toggle theme" aria-label="Toggle color theme">
+            <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
+          </button>
+        </header>
+
+        <div class="hero-card" aria-hidden="true">
+          <div class="hero-grid-art">
+            <div class="hero-sample-card">
+              <span class="hero-chip">Parts</span>
+              <div class="hero-mono">SKU-4092-A</div>
+              <div class="hero-caption">Brass Valve Assembly</div>
+            </div>
+            <div class="hero-sample-card accent">
+              <span class="hero-chip">Electronics</span>
+              <div class="hero-mono">IC-8821-R</div>
+              <div class="hero-caption">24V Relay Module</div>
+            </div>
+            <div class="hero-sample-card">
+              <span class="hero-chip">Tools</span>
+              <div class="hero-mono">TL-105-HD</div>
+              <div class="hero-caption">Torque Wrench Set</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="auth-copy">
+          <h1>Save &amp; share item codes and photos</h1>
+          <p>Enter a store name to browse published items without logging in, or open your vault locally or with Google.</p>
+        </div>
+
+        <!-- NO-LOGIN STORE LOOKUP CARD -->
+        <div class="card store-lookup-card">
+          <div class="card-header-inline">
+            <svg viewBox="0 0 24 24" class="icon accent-icon"><path fill="currentColor" d="M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z"/></svg>
+            <h2>View a Store Without Login</h2>
+          </div>
+          <form id="auth-store-form" class="stack-sm" novalidate>
+            <label for="auth-store-input" class="sr-only">Store Name</label>
+            <input
+              id="auth-store-input"
+              type="text"
+              maxlength="50"
+              autocomplete="off"
+              placeholder="Enter store name (e.g. Acme Hardware)"
+              class="text-input"
+            />
+            <p id="auth-store-error" class="inline-error hidden" role="alert"></p>
+            <button id="auth-store-submit" type="submit" class="btn btn-primary btn-full">
+              <span>View Store Items</span>
+            </button>
+          </form>
+        </div>
+
+        <div class="divider-row">
+          <span>OR MANAGE YOUR VAULT</span>
+        </div>
+
+        <p id="auth-error-banner" class="alert-error hidden" role="alert"></p>
+
+        <div class="auth-actions-stack">
+          <button id="open-local-vault-btn" type="button" class="btn btn-tonal btn-full">
+            <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>
+            <span>Open Browser Local Vault (No Login)</span>
+          </button>
+
+          <button id="google-signin-btn" type="button" class="btn btn-outline btn-full">
+            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+              <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.2-.9 2.3-2 3l3.2 2.5c1.9-1.7 3-4.3 3-7.3 0-.7-.1-1.4-.2-2.1H12z"/>
+              <path fill="#34A853" d="M12 21c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 .9-3.4.9-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6C4.7 18.8 8.1 21 12 21z"/>
+              <path fill="#4A90E2" d="M6.4 12.9c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9V6.5H3.1C2.4 7.9 2 9.4 2 11s.4 3.1 1.1 4.5l3.3-2.6z"/>
+              <path fill="#FBBC05" d="M12 5c1.5 0 2.8.5 3.8 1.5l2.8-2.8C17 2.1 14.7 1 12 1 8.1 1 4.7 3.2 3.1 6.5l3.3 2.6C7.2 6.8 9.4 5 12 5z"/>
+            </svg>
+            <span>Sign in with Google (Cloud + Device Sync)</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN VAULT WORKSPACE VIEW -->
+    <section id="vault-view" class="view hidden" aria-label="ItemVault Workspace">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="topbar-left">
+            <div class="brand-badge small" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M3 11h8V3H3v8zm2-6h4v4H5V5zm8-2v8h8V3h-8zm6 6h-4V5h4v4zM3 21h8v-8H3v8zm2-6h4v4H5v-4zm13-2h-2v2h2v-2zm0 4h-2v2h2v-2zm2-2h-2v2h2v-2zm0 4h-2v2h2v-2zm-4-4h-2v2h2v-2zm0 4h-2v2h2v-2zm4-4h-2v2h2v-2z"/></svg>
+            </div>
+            <div>
+              <div class="title-with-badge">
+                <span class="topbar-title">ItemVault</span>
+                <span id="vault-count-badge" class="count-pill">0</span>
+              </div>
+              <div id="vault-mode-subtitle" class="topbar-subtitle">Cloud &amp; Device Catalog</div>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <button id="vault-browse-stores-top" type="button" class="icon-btn" title="Browse a Store" aria-label="Browse a Store">
+              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+            </button>
+            <button id="vault-view-toggle" type="button" class="icon-btn" title="Switch grid/list view" aria-label="Switch grid or list view"></button>
+            <button id="vault-theme-toggle" type="button" class="icon-btn" title="Toggle theme" aria-label="Toggle color theme">
+              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
+            </button>
+            <div class="menu-wrap">
+              <button id="vault-account-btn" type="button" class="avatar-btn" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
+                <span id="vault-avatar-letter">L</span>
+              </button>
+              <div id="vault-account-menu" class="dropdown-menu hidden" role="menu">
+                <div id="vault-account-identity" class="menu-header">Local Browser Vault</div>
+                <button id="menu-manage-store" type="button" class="menu-item" role="menuitem">Public Store Sharing</button>
+                <button id="menu-browse-store" type="button" class="menu-item" role="menuitem">Browse a Store</button>
+                <button id="menu-export-json" type="button" class="menu-item" role="menuitem">Export Backup (JSON)</button>
+                <button id="menu-switch-google" type="button" class="menu-item hidden" role="menuitem">Sign in with Google</button>
+                <button id="menu-sign-out" type="button" class="menu-item danger" role="menuitem">Sign out / Switch Mode</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-main">
+        <!-- Store Sharing Banner + Other Stores Button -->
+        <div class="status-action-row">
+          <button id="store-sharing-banner" type="button" class="status-banner">
+            <span id="store-banner-icon" class="banner-icon" aria-hidden="true"></span>
+            <span id="store-banner-text" class="banner-text">Private vault · Tap to set a public store name</span>
+            <span id="copy-store-chip" class="copy-mini-chip hidden" title="Copy store link">Copy Link</span>
+          </button>
+
+          <button id="vault-other-stores-btn" type="button" class="other-stores-pill">
+            <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+            <span>Other Stores</span>
+          </button>
+        </div>
+
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" class="icon search-icon" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          <input id="vault-search-input" type="search" placeholder="Search item code, label, or notes…" class="search-input" />
+          <button id="vault-clear-search" type="button" class="clear-btn hidden" aria-label="Clear search">&times;</button>
+        </div>
+
+        <div id="vault-category-chips" class="chips-row" role="tablist" aria-label="Filter by category"></div>
+
+        <p id="vault-sync-warning" class="alert-error hidden" role="alert"></p>
+
+        <div id="vault-loading" class="center-state hidden">
+          <div class="spinner" aria-label="Loading items"></div>
+        </div>
+
+        <div id="vault-empty" class="center-state hidden">
+          <div class="empty-art">
+            <svg viewBox="0 0 120 90" fill="none" aria-hidden="true">
+              <rect x="10" y="14" width="100" height="64" rx="14" fill="currentColor" opacity="0.08"/>
+              <rect x="24" y="26" width="32" height="32" rx="8" stroke="#D95D24" stroke-width="3"/>
+              <path d="M32 42h16M40 34v16" stroke="#D95D24" stroke-width="3" stroke-linecap="round"/>
+              <rect x="64" y="30" width="32" height="8" rx="4" fill="currentColor" opacity="0.22"/>
+              <rect x="64" y="44" width="22" height="7" rx="3.5" fill="currentColor" opacity="0.14"/>
+            </svg>
+          </div>
+          <h3 id="vault-empty-title">Your vault is empty</h3>
+          <p id="vault-empty-subtitle">Click + Add Item to save an item code and image from your files or camera.</p>
+        </div>
+
+        <div id="vault-items-container" class="items-grid"></div>
+      </main>
+
+      <button id="add-item-fab" type="button" class="fab">
+        <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        <span>Add Item</span>
+      </button>
+    </section>
+
+    <!-- PUBLIC STORE VIEWER (NO LOGIN REQUIRED) -->
+    <section id="store-view" class="view hidden" aria-label="Public Store Viewer">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="topbar-left">
+            <button id="store-back-btn" type="button" class="icon-btn" aria-label="Back">
+              <svg viewBox="0 0 24 24" class="icon"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            </button>
+            <div>
+              <div class="title-with-badge">
+                <span id="store-viewer-title" class="topbar-title">Store</span>
+                <span id="store-viewer-count" class="count-pill">0</span>
+              </div>
+              <div class="topbar-subtitle teal-text">Public Store &middot; View Only</div>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <button id="store-copy-link-btn" type="button" class="btn btn-tonal btn-sm">Copy Link</button>
+            <button id="store-view-toggle" type="button" class="icon-btn" title="Switch grid/list view" aria-label="Switch grid or list view"></button>
+          </div>
+        </div>
+      </header>
+
+      <main class="workspace-main">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" class="icon search-icon" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          <input id="store-search-input" type="search" placeholder="Search item code, label, or notes…" class="search-input" />
+          <button id="store-clear-search" type="button" class="clear-btn hidden" aria-label="Clear search">&times;</button>
+        </div>
+
+        <div id="store-category-chips" class="chips-row" role="tablist" aria-label="Filter store items by category"></div>
+
+        <p id="store-viewer-error" class="alert-error hidden" role="alert"></p>
+
+        <div id="store-loading" class="center-state hidden">
+          <div class="spinner" aria-label="Loading store items"></div>
+        </div>
+
+        <div id="store-empty" class="center-state hidden">
+          <h3 id="store-empty-title">No items in this store yet</h3>
+          <p id="store-empty-subtitle">The store owner hasn't published any item codes or images yet.</p>
+        </div>
+
+        <div id="store-items-container" class="items-grid"></div>
+      </main>
+    </section>
+
+    <!-- MODAL BACKDROP & DIALOGS -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="presentation"></div>
+
+    <!-- ADD / EDIT ITEM MODAL -->
+    <div id="item-editor-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editor-modal-title">
+      <div class="modal-header">
+        <h2 id="editor-modal-title">Add Item</h2>
+        <button type="button" class="icon-btn modal-close-btn" aria-label="Close">&times;</button>
+      </div>
+      <form id="item-editor-form" class="modal-body stack-md" novalidate>
+        <div class="field-group">
+          <label for="editor-item-code">Item Code *</label>
+          <input id="editor-item-code" type="text" maxlength="64" required placeholder="e.g. SKU-4092-A" class="text-input mono" />
+        </div>
+
+        <div class="field-group">
+          <label for="editor-item-label">Item Label</label>
+          <input id="editor-item-label" type="text" maxlength="80" placeholder="e.g. Brass Valve Assembly" class="text-input" />
+        </div>
+
+        <div class="field-group">
+          <label for="editor-item-category">Category</label>
+          <select id="editor-item-category" class="text-input">
+            <option value="General">General</option>
+            <option value="Parts">Parts</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Tools">Tools</option>
+            <option value="Stock">Stock</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="editor-item-notes">Notes</label>
+          <textarea id="editor-item-notes" rows="3" maxlength="300" placeholder="Bin location, supplier, or specs…" class="text-input"></textarea>
+        </div>
+
+        <div class="field-group">
+          <label>Item Image</label>
+          <div id="editor-image-dropzone" class="image-dropzone">
+            <img id="editor-image-preview" class="image-preview hidden" alt="Selected item preview" />
+            <div id="editor-image-placeholder" class="image-placeholder">
+              <span>Choose or drop an image, or use mobile camera</span>
+            </div>
+          </div>
+          <div class="image-actions-row">
+            <label class="btn btn-outline btn-sm file-btn">
+              <span>Upload Photo</span>
+              <input id="editor-file-input" type="file" accept="image/*" hidden />
+            </label>
+            <label class="btn btn-outline btn-sm file-btn">
+              <span>Camera</span>
+              <input id="editor-camera-input" type="file" accept="image/*" capture="environment" hidden />
+            </label>
+            <button id="editor-remove-image" type="button" class="btn btn-text btn-sm danger hidden">Remove</button>
+          </div>
+        </div>
+
+        <p id="editor-error" class="inline-error hidden" role="alert"></p>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline modal-close-btn">Cancel</button>
+          <button id="editor-save-btn" type="submit" class="btn btn-primary">Save Item</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ITEM DETAIL MODAL -->
+    <div id="item-detail-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detail-item-code">
+      <div class="modal-header">
+        <div>
+          <span id="detail-category-badge" class="category-pill">General</span>
+          <span id="detail-storage-badge" class="storage-pill">Cloud + Device</span>
+        </div>
+        <button type="button" class="icon-btn modal-close-btn" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body stack-md">
+        <div id="detail-image-wrap" class="detail-image-wrap">
+          <img id="detail-image" class="detail-image hidden" alt="Item preview" />
+          <div id="detail-no-image" class="detail-no-image hidden">No image saved for this item</div>
+        </div>
+
+        <div class="code-copy-box">
+          <div>
+            <div class="muted-label">ITEM CODE</div>
+            <div id="detail-item-code" class="detail-code mono">SKU-000</div>
+          </div>
+          <button id="detail-copy-code-btn" type="button" class="btn btn-tonal btn-sm">Copy Code</button>
+        </div>
+
+        <div id="detail-label-wrap">
+          <div class="muted-label">LABEL</div>
+          <div id="detail-label" class="detail-text"></div>
+        </div>
+
+        <div id="detail-notes-wrap">
+          <div class="muted-label">NOTES</div>
+          <div id="detail-notes" class="detail-text"></div>
+        </div>
+
+        <div id="detail-owner-actions" class="modal-footer">
+          <button id="detail-delete-btn" type="button" class="btn btn-outline danger">Delete</button>
+          <button id="detail-edit-btn" type="button" class="btn btn-primary">Edit Item</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STORE SETTINGS MODAL -->
+    <div id="store-settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="store-settings-title">
+      <div class="modal-header">
+        <h2 id="store-settings-title">Public Store Sharing</h2>
+        <button type="button" class="icon-btn modal-close-btn" aria-label="Close">&times;</button>
+      </div>
+      <form id="store-settings-form" class="modal-body stack-md" novalidate>
+        <p class="muted-copy">Anyone can view your saved item codes and photos without logging in by entering this store name or opening the share link.</p>
+        <div class="field-group">
+          <label for="settings-store-name">Store Name</label>
+          <input id="settings-store-name" type="text" maxlength="50" placeholder="e.g. Acme Hardware" class="text-input" />
+          <div id="settings-slug-preview" class="muted-label">Lookup slug: —</div>
+        </div>
+        <div id="settings-share-link-box" class="share-link-box hidden">
+          <span id="settings-share-link-text" class="mono small-text"></span>
+          <button id="settings-copy-link-btn" type="button" class="btn btn-tonal btn-sm">Copy Link</button>
+        </div>
+        <p id="settings-error" class="inline-error hidden" role="alert"></p>
+        <div class="modal-footer">
+          <button id="settings-unpublish-btn" type="button" class="btn btn-outline danger hidden">Stop Sharing</button>
+          <button id="settings-save-btn" type="submit" class="btn btn-primary">Publish Store</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- BROWSE OTHER STORES MODAL -->
+    <div id="browse-store-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="browse-store-title">
+      <div class="modal-header">
+        <h2 id="browse-store-title">Browse a Store</h2>
+        <button type="button" class="icon-btn modal-close-btn" aria-label="Close">&times;</button>
+      </div>
+      <form id="browse-store-form" class="modal-body stack-md" novalidate>
+        <p class="muted-copy">Enter any store name to view its published item codes and photos.</p>
+        <input id="browse-store-input" type="text" maxlength="50" placeholder="Enter store name (e.g. Acme Hardware)" class="text-input" />
+        <p id="browse-store-error" class="inline-error hidden" role="alert"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline modal-close-btn">Cancel</button>
+          <button id="browse-store-submit" type="submit" class="btn btn-primary">View Store Items</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "ItemVault",
+  "description": "Save, search, and organize item codes and item images with cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
